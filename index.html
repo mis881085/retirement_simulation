@@ -462,16 +462,25 @@ function simulate(personalPool, params){
       : lpAtClaim / nM;
   }
 
+  /* monthlyExp / semiIncome / lumpSum 皆為「今天（currentAge）物價」的現值。
+     先換算到半退休當天的名目值，之後從半退休當天起繼續加通膨。
+     這樣不同 semiAge 的比較基準一致，越早退休需要準備越多。 */
+  const yearsToSemi   = semiAge - currentAge;
+  const inflToSemi    = Math.pow(1 + inflation, yearsToSemi);
+  const expAtSemi     = monthlyExp * inflToSemi;
+  const semiIncAtSemi = semiIncome * inflToSemi;
+  const lumpAtSemi    = lumpSum    * inflToSemi;
+
   let assets = personalPool;
   let rows = [];
   let lpLumpDone = false;
 
   for(let age = semiAge; age <= lifeExp; age++){
-    const n = age - currentAge;
+    const n = age - semiAge;   // 從半退休當年起算
 
-    /* 1. 半退休當年：先扣一次性支出（換算未來值） */
+    /* 1. 半退休當年：先扣一次性支出（已換算至半退休當天名目值） */
     if(age === semiAge){
-      assets -= lumpSum * Math.pow(1 + inflation, n);
+      assets -= lumpAtSemi;
     }
 
     /* 2. 勞退一次領：年初加入資產 */
@@ -480,13 +489,13 @@ function simulate(personalPool, params){
       lpLumpDone = true;
     }
 
-    /* 3. 各項現金流（未來名目值） */
-    const expFV      = monthlyExp * 12 * Math.pow(1 + inflation, n);
-    const semiIncFV  = (age >= semiAge && age < fullAge)
-                       ? semiIncome * 12 * Math.pow(1 + inflation, n) : 0;
-    const liIncome   = age >= liClaimAge ? liAnnual : 0;   // 固定名目，不調通膨
-    const lpIncome   = (age >= lpClaimAge && lpType === 'monthly')
-                       ? lpMonthlyPmt * 12 : 0;
+    /* 3. 各項現金流（從半退休當天起繼續通膨） */
+    const expFV     = expAtSemi     * 12 * Math.pow(1 + inflation, n);
+    const semiIncFV = (age >= semiAge && age < fullAge)
+                      ? semiIncAtSemi * 12 * Math.pow(1 + inflation, n) : 0;
+    const liIncome  = age >= liClaimAge ? liAnnual : 0;
+    const lpIncome  = (age >= lpClaimAge && lpType === 'monthly')
+                      ? lpMonthlyPmt * 12 : 0;
 
     /* 4. 年底資產 = (年初資產 + 淨現金流) × (1 + personalROI) */
     const netFlow = semiIncFV + liIncome + lpIncome - expFV;
