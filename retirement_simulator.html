@@ -1,0 +1,732 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>退休金財務模擬器</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --bg: #f7f6f2;
+  --surface: #ffffff;
+  --surface2: #f0efe9;
+  --border: #e2e0d8;
+  --border2: #cccab8;
+  --text: #1a1917;
+  --text2: #6b6960;
+  --text3: #9b9a92;
+  --accent: #1a6b4a;
+  --accent-bg: #e6f4ee;
+  --amber: #b45309;
+  --amber-bg: #fef3e2;
+  --purple: #6b21a8;
+  --purple-bg: #f3e8ff;
+  --danger: #991b1b;
+  --danger-bg: #fef2f2;
+  --blue: #1e40af;
+  --blue-bg: #dbeafe;
+  --radius: 10px;
+  --radius-sm: 6px;
+}
+
+body {
+  font-family: 'Helvetica Neue', 'PingFang TC', 'Microsoft JhengHei', sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+  padding: 2rem 1rem 4rem;
+  line-height: 1.6;
+}
+
+.container { max-width: 860px; margin: 0 auto; }
+
+.header { margin-bottom: 2rem; }
+.header h1 { font-size: 1.9rem; font-weight: 700; letter-spacing: -.03em; margin-bottom: .3rem; }
+.header p { font-size: .88rem; color: var(--text2); }
+
+.section {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 1.5rem;
+  margin-bottom: 1rem;
+}
+.section-header {
+  display: flex; align-items: center; gap: 10px;
+  margin-bottom: 1.25rem; padding-bottom: .75rem;
+  border-bottom: 1px solid var(--border);
+}
+.section-badge {
+  width: 24px; height: 24px; border-radius: 50%;
+  background: var(--text); color: var(--surface);
+  font-size: 12px; font-weight: 700;
+  display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+}
+.section-header h2 { font-size: .95rem; font-weight: 600; }
+.section-header .sub { font-size: .78rem; color: var(--text3); margin-left: auto; }
+
+.grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+.grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 1rem; }
+@media(max-width:600px){ .grid-2,.grid-3 { grid-template-columns: 1fr; } }
+
+.field { display: flex; flex-direction: column; gap: 5px; }
+.field label { font-size: .76rem; font-weight: 500; color: var(--text2); letter-spacing: .01em; }
+.field input[type="number"], .field select {
+  height: 38px; padding: 0 10px;
+  border: 1px solid var(--border2); border-radius: var(--radius-sm);
+  background: var(--bg); color: var(--text);
+  font-size: .9rem; font-family: inherit;
+  transition: border-color .15s, box-shadow .15s; outline: none;
+}
+.field input[type="number"]:focus, .field select:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px rgba(26,107,74,.12);
+}
+.range-wrap { display: flex; align-items: center; gap: 10px; }
+.range-wrap input[type="range"] { flex: 1; height: 4px; cursor: pointer; accent-color: var(--accent); }
+.range-val { font-size: .88rem; font-weight: 600; color: var(--accent); min-width: 44px; text-align: right; }
+
+.radio-group { display: flex; gap: 1rem; padding-top: 2px; flex-wrap: wrap; }
+.radio-group label { display: flex; align-items: center; gap: 6px; font-size: .85rem; color: var(--text); cursor: pointer; }
+.radio-group input[type="radio"] { accent-color: var(--accent); }
+
+.note { font-size: .74rem; color: var(--text3); background: var(--surface2); border-radius: var(--radius-sm); padding: 5px 9px; line-height: 1.5; }
+
+.divider { height: 1px; background: var(--border); margin: 1.1rem 0; }
+
+.btn-run {
+  width: 100%; padding: 14px;
+  background: var(--accent); color: #fff;
+  border: none; border-radius: var(--radius);
+  font-size: 1rem; font-weight: 600; font-family: inherit;
+  cursor: pointer; letter-spacing: .02em;
+  transition: background .15s, transform .1s;
+  margin-top: .5rem;
+}
+.btn-run:hover { background: #155c3d; }
+.btn-run:active { transform: scale(.99); }
+
+/* ── 結果區 ── */
+#results { display: none; margin-top: 1.75rem; }
+
+/* 主要答案卡 */
+.answer-card {
+  background: var(--accent);
+  border-radius: var(--radius);
+  padding: 2rem 2rem 1.75rem;
+  margin-bottom: 1rem;
+  position: relative; overflow: hidden;
+}
+.answer-card::before {
+  content: '';
+  position: absolute; top: -40px; right: -40px;
+  width: 180px; height: 180px; border-radius: 50%;
+  background: rgba(255,255,255,.06);
+}
+.answer-label { font-size: .8rem; color: rgba(255,255,255,.7); font-weight: 500; letter-spacing: .05em; text-transform: uppercase; margin-bottom: .5rem; }
+.answer-val { font-size: 3rem; font-weight: 700; color: #fff; letter-spacing: -.03em; line-height: 1.1; margin-bottom: .5rem; }
+.answer-sub { font-size: .82rem; color: rgba(255,255,255,.7); }
+.answer-age { font-size: .9rem; color: rgba(255,255,255,.85); margin-top: .75rem; padding-top: .75rem; border-top: 1px solid rgba(255,255,255,.2); }
+
+/* 指標卡 */
+.metrics { display: grid; grid-template-columns: repeat(4,1fr); gap: .75rem; margin-bottom: 1rem; }
+@media(max-width:600px){ .metrics { grid-template-columns: 1fr 1fr; } }
+.metric {
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: var(--radius); padding: .9rem 1rem;
+}
+.metric-label { font-size: .7rem; color: var(--text3); font-weight: 500; margin-bottom: 4px; letter-spacing: .03em; text-transform: uppercase; }
+.metric-val { font-size: 1.25rem; font-weight: 700; color: var(--text); line-height: 1.2; }
+.metric-sub { font-size: .7rem; color: var(--text3); margin-top: 2px; }
+.c-green { color: var(--accent); }
+.c-amber { color: var(--amber); }
+.c-purple { color: var(--purple); }
+.c-blue { color: var(--blue); }
+
+/* 分解卡 */
+.breakdown {
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: var(--radius); padding: 1.25rem 1.5rem;
+  margin-bottom: 1rem;
+}
+.breakdown-title { font-size: .82rem; font-weight: 600; color: var(--text2); margin-bottom: 1rem; }
+.breakdown-row {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 9px 0; border-bottom: 1px solid var(--border);
+  font-size: .88rem;
+}
+.breakdown-row:last-child { border-bottom: none; }
+.breakdown-name { display: flex; align-items: center; gap: 8px; color: var(--text2); }
+.breakdown-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+.breakdown-amount { font-weight: 600; color: var(--text); }
+.breakdown-pct { font-size: .75rem; color: var(--text3); margin-left: 6px; }
+
+/* Chart */
+.chart-section {
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: var(--radius); padding: 1.5rem; margin-bottom: 1rem;
+}
+.chart-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 1rem; }
+.chart-title { font-size: .82rem; font-weight: 600; color: var(--text2); }
+.chart-legend { display: flex; gap: 1rem; }
+.legend-item { display: flex; align-items: center; gap: 5px; font-size: .72rem; color: var(--text2); }
+.legend-dot { width: 10px; height: 10px; border-radius: 2px; }
+.chart-wrap { position: relative; width: 100%; height: 260px; }
+.zero-note {
+  display: none; margin-top: .75rem; font-size: .78rem;
+  color: var(--danger); background: var(--danger-bg);
+  border-radius: var(--radius-sm); padding: 7px 11px;
+}
+
+/* Table */
+.table-section {
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: var(--radius); overflow: hidden;
+}
+.table-header { padding: 1rem 1.5rem .75rem; border-bottom: 1px solid var(--border); font-size: .82rem; font-weight: 600; color: var(--text2); }
+.table-wrap { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-size: .8rem; }
+thead th {
+  padding: 7px 12px; text-align: right;
+  background: var(--surface2); color: var(--text2);
+  font-weight: 500; font-size: .7rem;
+  letter-spacing: .03em; text-transform: uppercase;
+  border-bottom: 1px solid var(--border); white-space: nowrap;
+}
+thead th:first-child, thead th:nth-child(2) { text-align: left; }
+tbody tr { border-bottom: 1px solid var(--border); }
+tbody tr:last-child { border-bottom: none; }
+tbody td { padding: 6px 12px; text-align: right; color: var(--text); white-space: nowrap; }
+tbody td:first-child, tbody td:nth-child(2) { text-align: left; }
+tbody tr.ev-semi  { background: #f0faf5; }
+tbody tr.ev-full  { background: #eff6ff; }
+tbody tr.ev-li    { background: #fffbf0; }
+tbody tr.ev-lp    { background: #fdf4ff; }
+.neg-row td { color: var(--danger); }
+.neg-val { color: var(--danger); font-weight: 600; }
+
+.tag {
+  display: inline-block; font-size: .62rem; font-weight: 600;
+  padding: 1px 6px; border-radius: 20px; margin-left: 4px;
+  vertical-align: middle; white-space: nowrap;
+}
+.t-semi   { background: #d1fae5; color: #065f46; }
+.t-full   { background: var(--blue-bg); color: var(--blue); }
+.t-li     { background: #fef3c7; color: #92400e; }
+.t-lp     { background: var(--purple-bg); color: var(--purple); }
+</style>
+</head>
+<body>
+<div class="container">
+
+<div class="header">
+  <h1>退休金財務模擬器</h1>
+  <p>告訴我你的退休規劃，我反推出你在半退休那一天需要準備多少錢。</p>
+</div>
+
+<!-- S1 時間 -->
+<div class="section">
+  <div class="section-header">
+    <div class="section-badge">1</div>
+    <h2>時間與生命週期</h2>
+  </div>
+  <div class="grid-3">
+    <div class="field">
+      <label>當前年齡（歲）</label>
+      <input type="number" id="currentAge" value="35" min="20" max="60">
+    </div>
+    <div class="field">
+      <label>開始工作年齡（歲）</label>
+      <input type="number" id="workStart" value="22" min="15" max="40">
+    </div>
+    <div class="field">
+      <label>預期半退休年齡（歲）</label>
+      <input type="number" id="semiAge" value="50" min="40" max="65">
+    </div>
+    <div class="field">
+      <label>預期完全不工作年齡（歲）</label>
+      <input type="number" id="fullAge" value="55" min="45" max="70">
+    </div>
+    <div class="field">
+      <label>預期壽命（歲）</label>
+      <input type="number" id="lifeExp" value="85" min="65" max="100">
+    </div>
+  </div>
+</div>
+
+<!-- S2 生活開銷 -->
+<div class="section">
+  <div class="section-header">
+    <div class="section-badge">2</div>
+    <h2>生活開銷與收入</h2>
+    <span class="sub">所有金額以現值填寫，系統自動換算通膨後的未來值</span>
+  </div>
+  <div class="grid-2">
+    <div class="field">
+      <label>退休後每月生活費（現值，元）</label>
+      <input type="number" id="monthlyExp" value="40000" step="1000">
+    </div>
+    <div class="field">
+      <label>半退休期每月兼職收入（現值，元）</label>
+      <input type="number" id="semiIncome" value="20000" step="1000">
+      <div class="note">半退休 → 完全不工作這段期間的收入，全額計入。</div>
+    </div>
+    <div class="field">
+      <label>半退休當年一次性大額支出（現值，元）</label>
+      <input type="number" id="lumpSum" value="500000" step="10000">
+      <div class="note">如醫療預備金、房屋整修等，系統換算為當時物價後扣除。</div>
+    </div>
+  </div>
+  <div class="divider"></div>
+  <div class="grid-2">
+    <div class="field">
+      <label>通貨膨脹率</label>
+      <div class="range-wrap">
+        <input type="range" id="inflation" min="0" max="8" step="0.1" value="2.0"
+          oninput="syncRange('inflation','inflationVal',1,'%')">
+        <span class="range-val" id="inflationVal">2.0%</span>
+      </div>
+    </div>
+    <div class="field">
+      <label>個人投資報酬率（年化）</label>
+      <div class="range-wrap">
+        <input type="range" id="personalROI" min="0" max="15" step="0.1" value="8.0"
+          oninput="syncRange('personalROI','personalROIVal',1,'%')">
+        <span class="range-val" id="personalROIVal">8.0%</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- S3 勞保 -->
+<div class="section">
+  <div class="section-header">
+    <div class="section-badge">3</div>
+    <h2>勞保老年年金</h2>
+    <span class="sub">年資 ＝ 完全不工作年齡 − 開始工作年齡｜兩式擇優發給</span>
+  </div>
+  <div class="grid-2">
+    <div class="field">
+      <label>最高 60 個月平均月投保薪資（元）</label>
+      <input type="number" id="liAvgSalary" value="45800" step="100">
+      <div class="note">以退休前最高 60 個月的平均投保薪資計算，上限為 45,800 元（2025 年級距）。</div>
+    </div>
+    <div class="field">
+      <label>勞保提領年齡（60–65 歲）</label>
+      <input type="number" id="liClaimAge" value="65" min="60" max="70">
+      <div class="note">
+        提前領（60–64 歲）：每提前 1 年減給 4%，最多減 20%。<br>
+        延後領（66–70 歲）：每延後 1 年增給 4%，最多增 20%。<br>
+        兩式擇優發給，領取後金額固定不調通膨。
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- S4 勞退 -->
+<div class="section">
+  <div class="section-header">
+    <div class="section-badge">4</div>
+    <h2>勞退新制</h2>
+    <span class="sub">半退休後停止提撥，繼續複利至請領年齡</span>
+  </div>
+  <div class="grid-2">
+    <div class="field">
+      <label>目前月薪（元）</label>
+      <input type="number" id="salary" value="60000" step="1000">
+    </div>
+    <div class="field">
+      <label>勞退自提比例（0–6%）</label>
+      <div class="range-wrap">
+        <input type="range" id="selfContrib" min="0" max="6" step="0.5" value="6"
+          oninput="syncRange('selfContrib','selfContribVal',1,'%')">
+        <span class="range-val" id="selfContribVal">6.0%</span>
+      </div>
+      <div class="note">雇主強制 6% ＋ 自提，共同提撥至半退休前。</div>
+    </div>
+    <div class="field">
+      <label>目前已累積勞退專戶（元）</label>
+      <input type="number" id="lpCurrent" value="300000" step="10000">
+    </div>
+    <div class="field">
+      <label>勞退基金投報率（年化）</label>
+      <div class="range-wrap">
+        <input type="range" id="lpROI" min="0" max="8" step="0.1" value="3.0"
+          oninput="syncRange('lpROI','lpROIVal',1,'%')">
+        <span class="range-val" id="lpROIVal">3.0%</span>
+      </div>
+      <div class="note">歷史平均約 3–5%。</div>
+    </div>
+    <div class="field">
+      <label>勞退請領年齡（≥60 歲）</label>
+      <input type="number" id="lpClaimAge" value="60" min="60" max="75">
+    </div>
+    <div class="field">
+      <label>請領方式</label>
+      <div class="radio-group">
+        <label><input type="radio" name="lpType" value="monthly" checked> 按月請領</label>
+        <label><input type="radio" name="lpType" value="lump"> 一次請領</label>
+      </div>
+      <div class="note">按月請領以剩餘壽命為攤還期數計算每月金額。</div>
+    </div>
+  </div>
+</div>
+
+<button class="btn-run" onclick="runSim()">▶ 計算我需要準備多少錢</button>
+
+<!-- 結果 -->
+<div id="results">
+
+  <!-- 主答案 -->
+  <div class="answer-card" id="answerCard">
+    <div class="answer-label">半退休當天需準備的個人本金</div>
+    <div class="answer-val" id="answerVal">—</div>
+    <div class="answer-sub" id="answerSub">不含勞保與勞退，純個人需自行累積的資產</div>
+    <div class="answer-age" id="answerAge"></div>
+  </div>
+
+  <!-- 指標 -->
+  <div class="metrics" id="metricsGrid"></div>
+
+  <!-- 來源分解 -->
+  <div class="breakdown" id="breakdownCard">
+    <div class="breakdown-title">退休收入來源分解（總現值概估）</div>
+    <div id="breakdownRows"></div>
+  </div>
+
+  <!-- 折線圖 -->
+  <div class="chart-section">
+    <div class="chart-top">
+      <div class="chart-title">半退休後逐年資產餘額（萬元）</div>
+      <div class="chart-legend">
+        <div class="legend-item"><div class="legend-dot" style="background:#1a6b4a"></div>資產餘額</div>
+      </div>
+    </div>
+    <div class="chart-wrap">
+      <canvas id="simChart" role="img" aria-label="半退休後逐年資產餘額折線圖"></canvas>
+    </div>
+    <div class="zero-note" id="zeroNote"></div>
+  </div>
+
+  <!-- 明細表 -->
+  <div class="table-section">
+    <div class="table-header">逐年財務明細（半退休起）</div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>年齡</th>
+            <th>階段</th>
+            <th>年度支出（萬）</th>
+            <th>兼職收入（萬）</th>
+            <th>勞保年金（萬）</th>
+            <th>勞退收入（萬）</th>
+            <th>年底資產餘額（萬）</th>
+          </tr>
+        </thead>
+        <tbody id="detailBody"></tbody>
+      </table>
+    </div>
+  </div>
+
+</div><!-- /results -->
+</div><!-- /container -->
+
+<script>
+function syncRange(id, valId, decimals, suffix){
+  document.getElementById(valId).textContent =
+    parseFloat(document.getElementById(id).value).toFixed(decimals) + suffix;
+}
+function gn(id){ return parseFloat(document.getElementById(id).value) || 0; }
+function gr(name){ return document.querySelector('input[name="'+name+'"]:checked').value; }
+function wan(v){ return (v / 10000).toFixed(1); }
+function fmtMoney(v){ return Math.round(v).toLocaleString() + ' 元'; }
+function fmtWan(v){ return (v / 10000).toFixed(0) + ' 萬元'; }
+
+/* ── 核心：給定 personalPool，跑一次模擬，回傳壽命終點餘額與逐年明細 ── */
+function simulate(personalPool, params){
+  const { semiAge, fullAge, lifeExp, currentAge,
+          monthlyExp, semiIncome, lumpSum,
+          inflation, personalROI,
+          liClaimAge, liAnnual,
+          lpClaimAge, lpType, lpAtClaim, lpROI } = params;
+
+  let lpMonthlyPmt = 0;
+  if(lpType === 'monthly'){
+    const nM = (lifeExp - lpClaimAge) * 12;
+    const r  = lpROI / 12;
+    lpMonthlyPmt = r > 0
+      ? lpAtClaim * r / (1 - Math.pow(1 + r, -nM))
+      : lpAtClaim / nM;
+  }
+
+  let assets = personalPool;
+  let rows = [];
+  let lpLumpDone = false;
+
+  for(let age = semiAge; age <= lifeExp; age++){
+    const n = age - currentAge;
+
+    /* 1. 半退休當年：先扣一次性支出（換算未來值） */
+    if(age === semiAge){
+      assets -= lumpSum * Math.pow(1 + inflation, n);
+    }
+
+    /* 2. 勞退一次領：年初加入資產 */
+    if(age === lpClaimAge && lpType === 'lump' && !lpLumpDone){
+      assets += lpAtClaim;
+      lpLumpDone = true;
+    }
+
+    /* 3. 各項現金流（未來名目值） */
+    const expFV      = monthlyExp * 12 * Math.pow(1 + inflation, n);
+    const semiIncFV  = (age >= semiAge && age < fullAge)
+                       ? semiIncome * 12 * Math.pow(1 + inflation, n) : 0;
+    const liIncome   = age >= liClaimAge ? liAnnual : 0;   // 固定名目，不調通膨
+    const lpIncome   = (age >= lpClaimAge && lpType === 'monthly')
+                       ? lpMonthlyPmt * 12 : 0;
+
+    /* 4. 年底資產 = (年初資產 + 淨現金流) × (1 + personalROI) */
+    const netFlow = semiIncFV + liIncome + lpIncome - expFV;
+    assets = (assets + netFlow) * (1 + personalROI);
+
+    rows.push({
+      age,
+      phase: age < fullAge ? '半退休期' : '完全退休期',
+      exp: expFV, semi: semiIncFV, li: liIncome,
+      lp: lpType === 'lump'
+            ? (age === lpClaimAge ? lpAtClaim : 0)
+            : (age >= lpClaimAge ? lpIncome : 0),
+      lpIsLump: lpType === 'lump' && age === lpClaimAge,
+      assets
+    });
+  }
+
+  return { finalAssets: assets, rows, lpMonthlyPmt };
+}
+
+/* ── 二分搜尋：找讓 finalAssets ≈ 0 的最小 personalPool ── */
+function findMinPool(params){
+  let lo = 0, hi = 500_000_000;   // 0 ~ 5億
+  for(let i = 0; i < 60; i++){
+    const mid = (lo + hi) / 2;
+    const { finalAssets } = simulate(mid, params);
+    if(finalAssets < 0) lo = mid; else hi = mid;
+  }
+  return hi;
+}
+
+function runSim(){
+  /* 讀取所有輸入 */
+  const currentAge  = gn('currentAge');
+  const workStart   = gn('workStart');
+  const semiAge     = gn('semiAge');
+  const fullAge     = gn('fullAge');
+  const lifeExp     = gn('lifeExp');
+  const monthlyExp  = gn('monthlyExp');
+  const semiIncome  = gn('semiIncome');
+  const lumpSum     = gn('lumpSum');
+  const inflation   = gn('inflation')   / 100;
+  const personalROI = gn('personalROI') / 100;
+  const liClaimAge  = Math.min(70, Math.max(60, gn('liClaimAge')));
+  const liAvgSalary = Math.min(45800, Math.max(0, gn('liAvgSalary')));
+  const salary      = gn('salary');
+  const selfContrib = gn('selfContrib') / 100;
+  const lpCurrent   = gn('lpCurrent');
+  const lpROI       = gn('lpROI')       / 100;
+  const lpClaimAge  = Math.max(60, gn('lpClaimAge'));
+  const lpType      = gr('lpType');
+
+  /* ── 勞保計算（官方兩式擇優）──
+     年資 = fullAge - workStart
+     調整係數：以65歲為基準
+       提前領（60–64歲）：每提前1年 -4%，最多 -20%
+       延後領（66–70歲）：每延後1年 +4%，最多 +20%
+     第1式 = (avgSalary × years × 0.775% + 3,000) × 調整係數
+     第2式 = (avgSalary × years × 1.55%)          × 調整係數
+     月年金 = max(第1式, 第2式)，領取後固定名目金額
+  */
+  const liYears     = fullAge - workStart;
+  const liAdjRate   = liClaimAge >= 65
+    ? Math.min(0.20, (liClaimAge - 65) * 0.04)
+    : Math.max(-0.20, (liClaimAge - 65) * 0.04);
+  const liAdjFactor = 1 + liAdjRate;
+  const liFormula1  = (liAvgSalary * liYears * 0.00775 + 3000) * liAdjFactor;
+  const liFormula2  = (liAvgSalary * liYears * 0.0155)         * liAdjFactor;
+  const liMonthly   = Math.max(liFormula1, liFormula2);
+  const liAnnual    = liMonthly * 12;
+
+  /* ── 勞退滾存 ── */
+  const annualContrib = salary * (0.06 + selfContrib) * 12;
+  let lpBalance = lpCurrent;
+  for(let a = currentAge + 1; a <= lpClaimAge; a++){
+    lpBalance = a <= semiAge
+      ? lpBalance * (1 + lpROI) + annualContrib
+      : lpBalance * (1 + lpROI);
+  }
+  const lpAtClaim = lpBalance;
+
+  const params = {
+    semiAge, fullAge, lifeExp, currentAge,
+    monthlyExp, semiIncome, lumpSum,
+    inflation, personalROI,
+    liClaimAge, liAnnual,
+    lpClaimAge, lpType, lpAtClaim, lpROI
+  };
+
+  /* ── 反推最低本金 ── */
+  const minPool = findMinPool(params);
+  const { rows, lpMonthlyPmt } = simulate(minPool, params);
+
+  /* ── 更新主答案卡 ── */
+  document.getElementById('answerVal').textContent = fmtWan(minPool);
+  document.getElementById('answerSub').textContent =
+    '不含勞保與勞退，你需自行在 ' + semiAge + ' 歲前累積的個人資產';
+  document.getElementById('answerAge').textContent =
+    '🎯 以此本金出發，資產預計在 ' + lifeExp + ' 歲壽命終點剛好歸零';
+
+  /* ── 指標卡 ── */
+  const lpDesc = lpType === 'lump'
+    ? '一次領 ' + (lpAtClaim/10000).toFixed(0) + '萬'
+    : '月領 ' + Math.round(lpMonthlyPmt).toLocaleString() + '元';
+
+  const liWinFormula = liFormula1 >= liFormula2 ? '第1式勝出' : '第2式勝出';
+  const liAdjDesc = liClaimAge > 65
+    ? '展延 +'+(liAdjRate*100).toFixed(0)+'%'
+    : liClaimAge < 65
+      ? '減給 '+(liAdjRate*100).toFixed(0)+'%'
+      : '標準領（65歲）';
+
+  document.getElementById('metricsGrid').innerHTML = `
+    <div class="metric">
+      <div class="metric-label">個人需準備本金</div>
+      <div class="metric-val c-green">${(minPool/10000).toFixed(0)}萬</div>
+      <div class="metric-sub">${semiAge}歲時</div>
+    </div>
+    <div class="metric">
+      <div class="metric-label">勞保月年金（${liWinFormula}）</div>
+      <div class="metric-val c-amber">${Math.round(liMonthly).toLocaleString()}元</div>
+      <div class="metric-sub">${liClaimAge}歲起，${liAdjDesc}｜1式 ${Math.round(liFormula1).toLocaleString()} / 2式 ${Math.round(liFormula2).toLocaleString()}</div>
+    </div>
+    <div class="metric">
+      <div class="metric-label">勞退累積至請領</div>
+      <div class="metric-val c-purple">${(lpAtClaim/10000).toFixed(0)}萬</div>
+      <div class="metric-sub">${lpClaimAge}歲，${lpDesc}</div>
+    </div>
+    <div class="metric">
+      <div class="metric-label">退休總年數</div>
+      <div class="metric-val c-blue">${lifeExp - semiAge}年</div>
+      <div class="metric-sub">${semiAge}歲 → ${lifeExp}歲</div>
+    </div>
+  `;
+
+  /* ── 來源分解 ── */
+  // 概估各來源對退休期的總貢獻（現值概算）
+  const retireYears = lifeExp - semiAge;
+  const liTotal  = liAnnual * Math.max(0, lifeExp - liClaimAge);
+  const lpTotal  = lpType === 'lump' ? lpAtClaim : lpMonthlyPmt * 12 * (lifeExp - lpClaimAge);
+  const semiTotal= semiIncome * 12 * (fullAge - semiAge);
+  const poolTotal= minPool;
+  const grandTotal = liTotal + lpTotal + semiTotal + poolTotal;
+
+  const pct = v => grandTotal > 0 ? (v/grandTotal*100).toFixed(0)+'%' : '0%';
+  document.getElementById('breakdownRows').innerHTML = [
+    { label:'個人本金（含投資複利）', color:'#1a6b4a', val:poolTotal },
+    { label:'勞保年金（名目合計）',   color:'#b45309', val:liTotal  },
+    { label:'勞退（名目合計）',       color:'#6b21a8', val:lpTotal  },
+    { label:'半退休期兼職收入',       color:'#1e40af', val:semiTotal},
+  ].map(r => `
+    <div class="breakdown-row">
+      <div class="breakdown-name">
+        <div class="breakdown-dot" style="background:${r.color}"></div>
+        ${r.label}
+      </div>
+      <div>
+        <span class="breakdown-amount">${fmtWan(r.val)}</span>
+        <span class="breakdown-pct">${pct(r.val)}</span>
+      </div>
+    </div>
+  `).join('');
+
+  /* ── 折線圖 ── */
+  const labels   = rows.map(r => r.age + '歲');
+  const dataVals = rows.map(r => parseFloat((r.assets/10000).toFixed(1)));
+
+  if(window._simChart){ window._simChart.destroy(); }
+  const ctx = document.getElementById('simChart').getContext('2d');
+  window._simChart = new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels,
+      datasets: [{
+        label: '資產餘額（萬元）',
+        data: dataVals,
+        borderColor: '#1a6b4a',
+        backgroundColor: 'rgba(26,107,74,.08)',
+        fill: true, tension: .3,
+        pointRadius: rows.length > 30 ? 2 : 4,
+        pointBackgroundColor: dataVals.map(v => v < 0 ? '#991b1b' : '#1a6b4a'),
+        borderWidth: 2,
+        segment: {
+          borderColor: c => c.p1.parsed.y < 0 ? '#991b1b' : '#1a6b4a',
+          backgroundColor: c => c.p1.parsed.y < 0 ? 'rgba(153,27,27,.08)' : 'rgba(26,107,74,.08)'
+        }
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: {
+        legend: { display: false },
+        tooltip: { callbacks: { label: c => ' 餘額：' + c.parsed.y.toLocaleString() + ' 萬元' } }
+      },
+      scales: {
+        x: { grid: { display: false }, ticks: { font:{size:11}, autoSkip:true, maxTicksLimit:14, color:'#9b9a92' } },
+        y: { grid: { color:'rgba(0,0,0,.05)' }, ticks: { callback: v => v.toLocaleString()+'萬', font:{size:11}, color:'#9b9a92' } }
+      }
+    }
+  });
+
+  document.getElementById('zeroNote').style.display = 'none';
+
+  /* ── 明細表 ── */
+  const tbody = document.getElementById('detailBody');
+  tbody.innerHTML = '';
+  rows.forEach(r => {
+    const tr = document.createElement('tr');
+    if     (r.age === semiAge)    tr.className = 'ev-semi';
+    else if(r.age === fullAge)    tr.className = 'ev-full';
+    else if(r.age === liClaimAge) tr.className = 'ev-li';
+    else if(r.age === lpClaimAge) tr.className = 'ev-lp';
+
+    let tags = '';
+    if(r.age === semiAge)    tags += '<span class="tag t-semi">半退休</span>';
+    if(r.age === fullAge)    tags += '<span class="tag t-full">完全退休</span>';
+    if(r.age === liClaimAge) tags += '<span class="tag t-li">開始領勞保</span>';
+    if(r.age === lpClaimAge) tags += '<span class="tag t-lp">開始領勞退</span>';
+
+    const assetCell = r.assets < 0
+      ? '<span class="neg-val">'+ wan(r.assets) +'</span>'
+      : wan(r.assets);
+    const lpCell = r.lpIsLump
+      ? wan(r.lp)+'<br><small style="color:#6b21a8;font-size:.65rem">一次請領</small>'
+      : (r.lp > 0 ? wan(r.lp) : '—');
+
+    tr.innerHTML =
+      '<td>'+ r.age +'歲'+ tags +'</td>' +
+      '<td style="color:var(--text2)">'+ r.phase +'</td>' +
+      '<td>'+ wan(r.exp) +'</td>' +
+      '<td>'+ (r.semi > 0 ? wan(r.semi) : '—') +'</td>' +
+      '<td>'+ (r.li   > 0 ? wan(r.li)   : '—') +'</td>' +
+      '<td>'+ lpCell +'</td>' +
+      '<td>'+ assetCell +'</td>';
+    tbody.appendChild(tr);
+  });
+
+  document.getElementById('results').style.display = 'block';
+  document.getElementById('results').scrollIntoView({ behavior:'smooth', block:'start' });
+}
+</script>
+</body>
+</html>
