@@ -314,7 +314,7 @@ tbody tr.ev-lp    { background: #fdf4ff; }
       <div class="note">以退休前最高 60 個月的平均投保薪資計算，上限為 45,800 元（2025 年級距）。</div>
     </div>
     <div class="field">
-      <label>勞保提領年齡（60–65 歲）</label>
+      <label>勞保提領年齡（60–70 歲）</label>
       <input type="number" id="liClaimAge" value="65" min="60" max="70">
       <div class="note">
         提前領（60–64 歲）：每提前 1 年減給 4%，最多減 20%。<br>
@@ -571,7 +571,7 @@ function runSim(){
   const annualContrib = salary * (0.06 + selfContrib) * 12;
   let lpBalance = lpCurrent;
   for(let a = currentAge + 1; a <= lpClaimAge; a++){
-    lpBalance = a <= semiAge
+    lpBalance = a < semiAge
       ? lpBalance * (1 + lpROI) + annualContrib
       : lpBalance * (1 + lpROI);
   }
